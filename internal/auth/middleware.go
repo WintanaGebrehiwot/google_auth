@@ -9,7 +9,7 @@ import (
 
 type contextKey string
 
-const UserContextKey = contextKey("user")
+const UserContextKey = contextKey("user_id")
 
 func AuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -25,11 +25,27 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		})
 
 		if err != nil || !token.Valid {
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			http.Error(w, "Invalid token", http.StatusUnauthorized)
 			return
 		}
 
-		ctx := context.WithValue(r.Context(), UserContextKey, token)
+		claims, ok := token.Claims.(jwt.MapClaims)
+		if !ok {
+			http.Error(w, "Invalid claims", http.StatusUnauthorized)
+			return
+		}
+
+		userIDFloat, ok := claims["user_id"].(float64)
+		if !ok {
+			http.Error(w, "Invalid user_id", http.StatusUnauthorized)
+			return
+		}
+
+		userID := int(userIDFloat)
+
+		// ✅ store user ID in context
+		ctx := context.WithValue(r.Context(), UserContextKey, userID)
+
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
